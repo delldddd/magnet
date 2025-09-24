@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Magnet Mayhem - Simplified</title>
+  <script src="https://cdn.jsdelivr.net/npm/p5@1.9.0/lib/p5.min.js"></script>
+</head>
+<body>
+<script>
+let player;
+let enemies = [];
+let pickups = [];
+let score = 0;
+let wave = 1;
+let cooldown = 0;
+
+function setup() {
+  createCanvas(600, 400);
+  player = new Player(width/2, height/2);
+  spawnWave();
+}
+
+function draw() {
+  background(30);
+
+  // HUD
+  fill(255);
+  textSize(16);
+  text("HP: " + player.hp + "  Score: " + score + "  Wave: " + wave, 10, 20);
+
+  // Player update
+  player.update();
+  player.show();
+
+  // Enemies
+  for (let e of enemies) {
+    e.update();
+    e.show();
+    if (dist(e.x, e.y, player.x, player.y) < 15) {
+      player.hp--;
+      e.hp = 0;
+    }
+  }
+  enemies = enemies.filter(e => e.hp > 0);
+
+  // Pickups
+  for (let p of pickups) {
+    p.update();
+    p.show();
+    if (dist(p.x, p.y, player.x, player.y) < 20) {
+      if (p.type === "health") player.hp++;
+      else if (p.type === "score") score += 10;
+      p.collected = true;
+    }
+  }
+  pickups = pickups.filter(p => !p.collected);
+
+  // Spawn new wave
+  if (enemies.length === 0) {
+    wave++;
+    spawnWave();
+  }
+
+  // Game over
+  if (player.hp <= 0) {
+    noLoop();
+    textSize(40);
+    textAlign(CENTER, CENTER);
+    fill(255,0,0);
+    text("GAME OVER", width/2, height/2);
+  }
+
+  // Cooldown
+  if (cooldown > 0) cooldown--;
+}
+
+function keyPressed() {
+  if (key === " ") attract();
+  if (key === "f") repel();
+}
+
+class Player {
+  constructor(x,y) {
+    this.x = x;
+    this.y = y;
+    this.hp = 3;
+    this.speed = 3;
+  }
+  update() {
+    if (keyIsDown(65)) this.x -= this.speed; // A
+    if (keyIsDown(68)) this.x += this.speed; // D
+    if (keyIsDown(87)) this.y -= this.speed; // W
+    if (keyIsDown(83)) this.y += this.speed; // S
+    this.x = constrain(this.x, 0, width);
+    this.y = constrain(this.y, 0, height);
+  }
+  show() {
+    fill(100,200,255);
+    ellipse(this.x, this.y, 20, 20);
+  }
+}
+
+class Enemy {
+  constructor(x,y) {
+    this.x = x;
+    this.y = y;
+    this.hp = 1;
+    this.speed = 1.5;
+  }
+  update() {
+    let angle = atan2(player.y - this.y, player.x - this.x);
+    this.x += cos(angle) * this.speed;
+    this.y += sin(angle) * this.speed;
+  }
+  show() {
+    fill(255,100,100);
+    ellipse(this.x, this.y, 15, 15);
+  }
+}
+
+class Pickup {
+  constructor(x,y,type) {
+    this.x = x;
+    this.y = y;
+    this.type = type;
+    this.collected = false;
+  }
+  update() {
+    // auto-attract
+    let d = dist(this.x, this.y, player.x, player.y);
+    if (d < 100) {
+      this.x += (player.x - this.x) * 0.05;
+      this.y += (player.y - this.y) * 0.05;
+    }
+  }
+  show() {
+    if (this.type === "health") fill(0,255,0);
+    else fill(255,255,0);
+    rect(this.x, this.y, 10, 10);
+  }
+}
+
+function spawnWave() {
+  for (let i=0; i<wave+2; i++) {
+    let x = random([0,width]);
+    let y = random(height);
+    enemies.push(new Enemy(x,y));
+  }
+}
+
+function attract() {
+  if (cooldown > 0) return;
+  cooldown = 30; // 0.5s
+  for (let e of enemies) {
+    let angle = atan2(player.y - e.y, player.x - e.x);
+    e.x += cos(angle) * 40;
+    e.y += sin(angle) * 40;
+    if (random() < 0.2) pickups.push(new Pickup(e.x, e.y, "score"));
+  }
+}
+
+function repel() {
+  if (cooldown > 0) return;
+  cooldown = 60; // 1s
+  for (let e of enemies) {
+    let angle = atan2(e.y - player.y, e.x - player.x);
+    e.x += cos(angle) * 80;
+    e.y += sin(angle) * 80;
+    if (random() < 0.1) pickups.push(new Pickup(e.x, e.y, "health"));
+  }
+}
+</script>
+</body>
+</html>
